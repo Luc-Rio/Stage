@@ -72,6 +72,71 @@
         {% endfor %}
     </ul>
 
+    <h3>Gestion du stock — Cartes SIM</h3>
+    <form method="post" action="{% url 'sim_create' %}">
+        {% csrf_token %}
+        {{ sim_form.as_p }}
+        <button type="submit">Enregistrer la carte SIM</button>
+    </form>
+
+    <h4>Cartes SIM enregistrées ({{ sims|length }})</h4>
+    <ul>
+        {% for sim in sims %}
+            <li>
+                <strong>{{ sim.numero_sim }}</strong>
+                | Statut : <strong>{{ sim.get_statut_display }}</strong>
+                | Enregistrée le : {{ sim.date_enregistrement }}
+            </li>
+        {% empty %}
+            <li>Aucune carte SIM enregistrée.</li>
+        {% endfor %}
+    </ul>
+
+    <h3>Gestion du stock — Matériels</h3>
+    <form method="post" action="{% url 'materiel_create' %}">
+        {% csrf_token %}
+        {{ materiel_form.as_p }}
+        <datalist id="types-materiel-list">
+            {% for type_nom in types_materiel %}
+                <option value="{{ type_nom }}">
+            {% endfor %}
+        </datalist>
+        <button type="submit">Enregistrer le matériel</button>
+    </form>
+
+    <h4>Matériels enregistrés ({{ materiels|length }})</h4>
+    <ul>
+        {% for mat in materiels %}
+            {% if mat.statut == 'EN_STOCK' and not mat.sim_card %}
+                    <form method="post" action="{% url 'materiel_attribuer_sim' mat.id %}" style="margin-top: 4px;">
+                        {% csrf_token %}
+                        <select name="sim_id" required>
+                            <option value="">-- Choisir une SIM disponible --</option>
+                            {% for sim in sims %}
+                                {% if sim.statut == 'DISPONIBLE' %}
+                                    <option value="{{ sim.id }}">{{ sim.numero_sim }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                        <button type="submit">Attribuer SIM & passer Ready to Use</button>
+                    </form>
+                {% endif %}
+            <li style="margin-bottom: 12px;">
+                <strong>{{ mat.type_materiel }}</strong>
+                — Identifiant : <strong>{{ mat.identifiant_unique }}</strong>
+                | Statut : <strong>{{ mat.get_statut_display }}</strong>
+                | SIM dédiée : <strong>{% if mat.sim_card %}{{ mat.sim_card.numero_sim }}{% else %}Aucune{% endif %}</strong>
+                | Ajouté le : {{ mat.date_ajout }}
+                {% if mat.qr_code %}
+                    <br>
+                    <img src="{{ mat.qr_code.url }}" alt="QR Code {{ mat.identifiant_unique }}" height="80">
+                {% endif %}
+            </li>
+        {% empty %}
+            <li>Aucun matériel enregistré.</li>
+        {% endfor %}
+    </ul>
+
     <h3>Liste des tickets à gérer ({{ tickets|length }})</h3>
     <ul>
         {% for ticket in tickets %}

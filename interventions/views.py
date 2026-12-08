@@ -1,10 +1,14 @@
-from django.shortcuts import render
-
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from .forms import TechnicienCreateForm
-from .models import Technicien, Ticket
-from .forms import TicketAssignForm, TicketCreateForm
+from .forms import (
+    CarteSIMCreateForm,
+    MaterielCreateForm,
+    TechnicienCreateForm,
+    TicketAssignForm,
+    TicketCreateForm,
+)
+from .models import CarteSIM, Materiel, Technicien, Ticket
+from django.core.exceptions import ValidationError
 
 
 def ticket_create_and_list(request):
@@ -19,7 +23,19 @@ def ticket_create_and_list(request):
     tickets = Ticket.objects.all()
     tickets_assignes = Ticket.objects.exclude(technicien_nom="")
     techniciens = Technicien.objects.all()
+    sims = CarteSIM.objects.all()
+    materiels = Materiel.objects.select_related("sim_card").all()
+    types_materiel = (
+        Materiel.objects.exclude(type_materiel="")
+        .values_list("type_materiel", flat=True)
+        .distinct()
+        .order_by("type_materiel")
+    )
+
     tech_form = TechnicienCreateForm()
+    sim_form = CarteSIMCreateForm()
+    materiel_form = MaterielCreateForm()
+
     return render(
         request,
         "interventions/tickets.html",
@@ -28,7 +44,12 @@ def ticket_create_and_list(request):
             "tickets": tickets,
             "tickets_assignes": tickets_assignes,
             "techniciens": techniciens,
+            "sims": sims,
+            "materiels": materiels,
+            "types_materiel": types_materiel,
             "tech_form": tech_form,
+            "sim_form": sim_form,
+            "materiel_form": materiel_form,
         },
     )
 
@@ -88,4 +109,31 @@ def technicien_create(request):
         tech_form = TechnicienCreateForm(request.POST, request.FILES)
         if tech_form.is_valid():
             tech_form.save()
+    return redirect("ticket_create_and_list")
+
+def sim_create(request):
+    if request.method == "POST":
+        sim_form = CarteSIMCreateForm(request.POST)
+        if sim_form.is_valid():
+            sim_form.save()
+    return redirect("ticket_create_and_list")
+
+
+def materiel_create(request):
+    if request.method == "POST":
+        materiel_form = MaterielCreateForm(request.POST)
+        if materiel_form.is_valid():
+            materiel_form.save()
+    return redirect("ticket_create_and_list")
+
+def materiel_attribuer_sim(request, materiel_id):
+    materiel = get_object_or_404(Materiel, id=materiel_id)
+    if request.method == "POST":
+        sim_id = request.POST.get("sim_id")
+        if sim_id:
+            sim = get_object_or_404(CarteSIM, id=sim_id)
+            try:
+                materiel.attribuer_sim(sim)
+            except ValidationError:
+                pass
     return redirect("ticket_create_and_list")

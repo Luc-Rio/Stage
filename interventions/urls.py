@@ -23,4 +23,19 @@ urlpatterns = [
         views.technicien_create,
         name="technicien_create",
     ),
+    path(
+        "stock/sim/nouvelle/",
+        views.sim_create,
+        name="sim_create",
+    ),
+    path(
+        "stock/materiel/nouveau/",
+        views.materiel_create,
+        name="materiel_create",
+    ),
+    path(
+        "stock/materiel/<int:materiel_id>/attribuer-sim/",
+        views.materiel_attribuer_sim,
+        name="materiel_attribuer_sim",
+    ),
 ]
