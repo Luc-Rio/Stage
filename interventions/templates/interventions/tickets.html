@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestion des interventions</title>
+</head>
+<body>
+    <h2>Page Client</h2>
+    <p>Création d'un ticket d'intervention et suivi client.</p>
+
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Créer le ticket</button>
+    </form>
+
+    <h4>Mes tickets ({{ tickets|length }})</h4>
+    <ul>
+        {% for ticket in tickets %}
+            <li style="margin-bottom: 10px;">
+                <strong>Ticket #{{ ticket.id }}</strong> — {{ ticket }}
+                | Statut client : <strong>{{ ticket.get_statut_client_display }}</strong>
+                {% if ticket.date_validation_client %}
+                    | Validé le : {{ ticket.date_validation_client }}
+                {% endif %}
+                <div style="margin-top: 4px;">
+                    <form method="post" action="{% url 'ticket_update_statut' ticket.id 'EN_ATTENTE' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">En attente</button>
+                    </form>
+                    <form method="post" action="{% url 'ticket_update_statut' ticket.id 'EN_COURS' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">En cours</button>
+                    </form>
+                    <form method="post" action="{% url 'ticket_update_statut' ticket.id 'VALIDER' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">Valider</button>
+                    </form>
+                </div>
+            </li>
+        {% empty %}
+            <li>Aucun ticket créé.</li>
+        {% endfor %}
+    </ul>
+
+    <hr>
+
+    <h2>Page Tech-Admin</h2>
+    <p>Gestion des techniciens, assignation des tickets et clôture finale.</p>
+
+    <h3>Nouveau technicien</h3>
+    <form method="post" action="{% url 'technicien_create' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ tech_form.as_p }}
+        <button type="submit">Créer le compte technicien</button>
+    </form>
+
+    <h4>Techniciens enregistrés ({{ techniciens|length }})</h4>
+    <ul>
+        {% for tech in techniciens %}
+            <li>
+                <strong>{{ tech.identification }}</strong> — {{ tech.nom }} {{ tech.prenom }}
+                | Contact : {{ tech.contact }} | Mail : {{ tech.mail }}
+                | CIN : {{ tech.cin }} | Adresse : {{ tech.adresse }}
+                | Embauché le : {{ tech.date_embauche }}
+                {% if tech.photo %}
+                    | <img src="{{ tech.photo.url }}" alt="Photo {{ tech.nom }}" height="40">
+                {% endif %}
+            </li>
+        {% empty %}
+            <li>Aucun technicien enregistré.</li>
+        {% endfor %}
+    </ul>
+
+    <h3>Liste des tickets à gérer ({{ tickets|length }})</h3>
+    <ul>
+        {% for ticket in tickets %}
+            <li style="margin-bottom: 14px;">
+                <strong>Ticket #{{ ticket.id }}</strong> — {{ ticket }}
+                <br>
+                Statut client : <strong>{{ ticket.get_statut_client_display }}</strong>
+                | État technique : <strong>{{ ticket.get_statut_technique_display }}</strong>
+                {% if ticket.technicien_nom %}
+                    | Technicien assigné : <strong>{{ ticket.technicien_nom }}</strong>
+                {% endif %}
+                {% if ticket.date_cloture %}
+                    | Clôturé le : {{ ticket.date_cloture }}
+                {% endif %}
+
+                <form method="post" action="{% url 'ticket_assigner_technicien' ticket.id %}" style="margin-top: 6px;">
+                    {% csrf_token %}
+                    <select name="technicien_nom" required>
+                        <option value="">-- Choisir un technicien --</option>
+                        {% for tech in techniciens %}
+                            {% with tech_label=tech.identification|add:" - "|add:tech.nom|add:" "|add:tech.prenom %}
+                                <option value="{{ tech_label }}" {% if ticket.technicien_nom == tech_label %}selected{% endif %}>
+                                    {{ tech_label }}
+                                </option>
+                            {% endwith %}
+                        {% endfor %}
+                    </select>
+
+                    <select name="statut_technique">
+                        <option value="A_ASSIGNER" {% if ticket.statut_technique == 'A_ASSIGNER' %}selected{% endif %}>À assigner</option>
+                        <option value="EN_ATTENTE_ACCEPTATION" {% if ticket.statut_technique == 'EN_ATTENTE_ACCEPTATION' %}selected{% endif %}>En attente d'acceptation</option>
+                        <option value="EN_COURS" {% if ticket.statut_technique == 'EN_COURS' %}selected{% endif %}>En cours</option>
+                        <option value="CONTRE_ASSIGNE" {% if ticket.statut_technique == 'CONTRE_ASSIGNE' %}selected{% endif %}>Contre assigné</option>
+                        <option value="EN_ATTENTE_CLOTURE" {% if ticket.statut_technique == 'EN_ATTENTE_CLOTURE' %}selected{% endif %}>En attente de validation et clôture</option>
+                        <option value="CLOTURE" {% if ticket.statut_technique == 'CLOTURE' %}selected{% endif %}>Clôturée</option>
+                    </select>
+                    <button type="submit">Assigner / Mettre à jour</button>
+                </form>
+
+                <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'CLOTURE' %}" style="margin-top: 4px;">
+                    {% csrf_token %}
+                    <button type="submit">Clôturer le ticket</button>
+                </form>
+            </li>
+        {% empty %}
+            <li>Aucun ticket pour le moment.</li>
+        {% endfor %}
+    </ul>
+
+    <hr>
+
+    <h2>Page Technicien</h2>
+    <p>Tickets assignés — détails complets de l'intervention et actions sur le terrain.</p>
+
+    <ul>
+        {% for ticket in tickets_assignes %}
+            <li style="margin-bottom: 18px; padding-bottom: 10px;">
+                <div>
+                    <strong>Ticket #{{ ticket.id }}</strong> — {{ ticket }}
+                </div>
+
+                <div style="margin-top: 6px;">
+                    <strong>Suivi & Statuts :</strong>
+                    <ul>
+                        <li>Technicien assigné : <strong>{{ ticket.technicien_nom }}</strong></li>
+                        <li>Statut client : <strong>{{ ticket.get_statut_client_display }}</strong></li>
+                        <li>État technique : <strong>{{ ticket.get_statut_technique_display }}</strong></li>
+                        {% if ticket.date_validation_client %}
+                            <li>Validé par le client le : {{ ticket.date_validation_client }}</li>
+                        {% endif %}
+                        {% if ticket.date_acceptation %}
+                            <li>Accepté / démarré le : {{ ticket.date_acceptation }}</li>
+                        {% endif %}
+                        {% if ticket.date_cloture %}
+                            <li>Clôturé le : {{ ticket.date_cloture }}</li>
+                        {% endif %}
+                    </ul>
+                </div>
+
+                <div style="margin-top: 6px;">
+                    <strong>Informations complètes de l'intervention :</strong>
+                    <ul>
+                        {% for label, value in ticket.get_all_fields %}
+                            <li>{{ label|capfirst }} : <strong>{{ value }}</strong></li>
+                        {% endfor %}
+                    </ul>
+
+                <div style="margin-top: 8px;">
+                    <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'EN_COURS' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">Accepter / En cours</button>
+                    </form>
+                    <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'CONTRE_ASSIGNE' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">Contre-assigner</button>
+                    </form>
+                    <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'EN_ATTENTE_CLOTURE' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">Demander clôture</button>
+                    </form>
+                </div>
+            </li>
+        {% empty %}
+            <li>Aucun ticket assigné pour le moment.</li>
+        {% endfor %}
+    </ul>
+</body>
+</html>
