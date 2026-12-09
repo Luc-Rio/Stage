@@ -53,4 +53,14 @@ urlpatterns = [
         views.materiel_annuler_assignation,
         name="materiel_annuler_assignation",
     ),
+    path(
+        "tickets/<int:ticket_id>/lier-materiel/",
+        views.ticket_lier_materiel,
+        name="ticket_lier_materiel",
+    ),
+    path(
+        "tickets/<int:ticket_id>/cloturer/",
+        views.ticket_cloturer_admin,
+        name="ticket_cloturer_admin",
+    ),
 ]

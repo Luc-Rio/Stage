@@ -114,17 +114,6 @@
             <strong>{{ groupe.label }} ({{ groupe.count|stringformat:"02d" }})</strong>
             <ul>
                 {% for mat in groupe.items %}
-                    {% if mat.statut == 'INSTALLE' %}
-                            <br>
-                            <span>
-                                Véhicule : <strong>{{ mat.numero_vehicule_installe|default:"—" }}</strong>
-                                | Client : <strong>{{ mat.client_nom_installe|default:"—" }}</strong>
-                                | Tél : <strong>{{ mat.client_telephone_installe|default:"—" }}</strong>
-                                {% if mat.client_email_installe %}
-                                    | Email : <strong>{{ mat.client_email_installe }}</strong>
-                                {% endif %}
-                            </span>
-                        {% endif %}
                     <li style="margin-bottom: 10px;">
                         <strong>{{ mat.type_materiel }}</strong>
                         — Identifiant : <strong>{{ mat.identifiant_unique }}</strong>
@@ -135,6 +124,17 @@
                         {% endif %}
                         {% if mat.date_reception_materiel %}
                             | Réception confirmée le : {{ mat.date_reception_materiel }}
+                        {% endif %}
+                        {% if mat.statut == 'INSTALLE' %}
+                            <br>
+                            <span>
+                                Véhicule : <strong>{{ mat.numero_vehicule_installe|default:"—" }}</strong>
+                                | Client : <strong>{{ mat.client_nom_installe|default:"—" }}</strong>
+                                | Tél : <strong>{{ mat.client_telephone_installe|default:"—" }}</strong>
+                                {% if mat.client_email_installe %}
+                                    | Email : <strong>{{ mat.client_email_installe }}</strong>
+                                {% endif %}
+                            </span>
                         {% endif %}
                         {% if mat.qr_code %}
                             <br>
@@ -182,151 +182,125 @@
             </ul>
         </div>
     {% endfor %}
-    
-    <h3>Liste des tickets à gérer ({{ tickets|length }})</h3>
-    <ul>
-        {% for ticket in tickets %}
-            <li style="margin-bottom: 14px;">
-                <strong>Ticket #{{ ticket.id }}</strong> — {{ ticket }}
-                <br>
-                Statut client : <strong>{{ ticket.get_statut_client_display }}</strong>
-                | État technique : <strong>{{ ticket.get_statut_technique_display }}</strong>
-                {% if ticket.technicien_nom %}
-                    | Technicien assigné : <strong>{{ ticket.technicien_nom }}</strong>
-                {% endif %}
-                {% if ticket.date_cloture %}
-                    | Clôturé le : {{ ticket.date_cloture }}
-                {% endif %}
 
-                <form method="post" action="{% url 'ticket_assigner_technicien' ticket.id %}" style="margin-top: 6px;">
-                    {% csrf_token %}
-                    <select name="technicien_nom" required>
-                        <option value="">-- Choisir un technicien --</option>
-                        {% for tech in techniciens %}
-                            {% with tech_label=tech.identification|add:" - "|add:tech.nom|add:" "|add:tech.prenom %}
-                                <option value="{{ tech_label }}" {% if ticket.technicien_nom == tech_label %}selected{% endif %}>
-                                    {{ tech_label }}
-                                </option>
-                            {% endwith %}
-                        {% endfor %}
-                    </select>
+    <h4>Tickets par statut technique (Total : {{ tickets|length|stringformat:"02d" }})</h4>
+    {% for groupe in tickets_par_statut_admin %}
+        <div style="margin-bottom: 14px;">
+            <strong>{{ groupe.label }} ({{ groupe.count|stringformat:"02d" }})</strong>
+            <ul>
+                {% for ticket in groupe.items %}
+                    <li style="margin-bottom: 12px;">
+                        <strong>Ticket #{{ ticket.id }}</strong> — {{ ticket.client_nom }}
+                        | Statut client : <strong>{{ ticket.get_statut_client_display }}</strong>
+                        | Statut technique : <strong>{{ ticket.get_statut_technique_display }}</strong>
+                        | Technicien : <strong>{{ ticket.technicien_nom|default:"Non assigné" }}</strong>
 
-                    <select name="statut_technique">
-                        <option value="A_ASSIGNER" {% if ticket.statut_technique == 'A_ASSIGNER' %}selected{% endif %}>À assigner</option>
-                        <option value="EN_ATTENTE_ACCEPTATION" {% if ticket.statut_technique == 'EN_ATTENTE_ACCEPTATION' %}selected{% endif %}>En attente d'acceptation</option>
-                        <option value="EN_COURS" {% if ticket.statut_technique == 'EN_COURS' %}selected{% endif %}>En cours</option>
-                        <option value="CONTRE_ASSIGNE" {% if ticket.statut_technique == 'CONTRE_ASSIGNE' %}selected{% endif %}>Contre assigné</option>
-                        <option value="EN_ATTENTE_CLOTURE" {% if ticket.statut_technique == 'EN_ATTENTE_CLOTURE' %}selected{% endif %}>En attente de validation et clôture</option>
-                        <option value="CLOTURE" {% if ticket.statut_technique == 'CLOTURE' %}selected{% endif %}>Clôturée</option>
-                    </select>
-                    <button type="submit">Assigner / Mettre à jour</button>
-                </form>
+                        {% if ticket.materiels_installation.all %}
+                            <br>Matériels liés :
+                            {% for mat in ticket.materiels_installation.all %}
+                                <strong>{{ mat.type_materiel }} ({{ mat.identifiant_unique }})</strong>
+                                — Véhicule : <strong>{{ ticket.numero_vehicule|default:"—" }}</strong>{% if not forloop.last %}, {% endif %}
+                            {% endfor %}
+                        {% endif %}
 
-                <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'CLOTURE' %}" style="margin-top: 4px;">
-                    {% csrf_token %}
-                    <button type="submit">Clôturer le ticket</button>
-                </form>
-            </li>
-        {% empty %}
-            <li>Aucun ticket pour le moment.</li>
-        {% endfor %}
-    </ul>
+                        {% if ticket.statut_technique == 'EN_ATTENTE_CLOTURE' %}
+                            <form method="post" action="{% url 'ticket_cloturer_admin' ticket.id %}" style="margin-top: 6px;">
+                                {% csrf_token %}
+                                <button type="submit">Clôturer</button>
+                            </form>
+                        {% endif %}
+                        {% if ticket.statut_technique == 'A_ASSIGNER' %}
+                            <form method="post" action="{% url 'ticket_assigner_technicien' ticket.id %}" style="margin-top: 6px;">
+                                {% csrf_token %}
+                                <select name="technicien_nom" required>
+                                    <option value="">-- Choisir un technicien --</option>
+                                    {% for tech in techniciens %}
+                                        <option value="{{ tech.identification }} - {{ tech.nom }} {{ tech.prenom }}">
+                                            {{ tech.identification }} - {{ tech.nom }} {{ tech.prenom }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit">Assigner technicien</button>
+                            </form>
+                        {% endif %}
+                    </li>
+                {% empty %}
+                    <li>Aucun ticket dans ce statut.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endfor %}
 
     <hr>
 
     <h2>Page Technicien</h2>
     <p>Tickets assignés — détails complets de l'intervention et actions sur le terrain.</p>
 
-    <ul>
-        {% for ticket in tickets_assignes %}
-            {% if ticket.materiels_installation.all %}
-                    <div style="margin-top: 6px;">
-                        <strong>Matériels sélectionnés pour cette installation :</strong>
-                        <ul>
-                            {% for mat in ticket.materiels_installation.all %}
-                                <li>{{ mat.type_materiel }} ({{ mat.identifiant_unique }}) — {{ mat.get_statut_display }}</li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                {% endif %}
+    <h4>Tickets assignés par statut (Total : {{ tickets_assignes|length|stringformat:"02d" }})</h4>
+    {% for groupe in tickets_par_statut_tech %}
+        <div style="margin-bottom: 14px;">
+            <strong>{{ groupe.label }} ({{ groupe.count|stringformat:"02d" }})</strong>
+            <ul>
+                {% for ticket in groupe.items %}
+                    <li style="margin-bottom: 14px;">
+                        <strong>Ticket #{{ ticket.id }}</strong> — {{ ticket.client_nom }}
+                        | Statut technique : <strong>{{ ticket.get_statut_technique_display }}</strong>
 
-                <div style="margin-top: 8px;">
-                    <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'EN_COURS' %}" style="display:inline;">
-                        {% csrf_token %}
-                        <button type="submit">Accepter / En cours</button>
-                    </form>
-
-                    <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'CONTRE_ASSIGNE' %}" style="display:inline;">
-                        {% csrf_token %}
-                        {% if "Install" in ticket.get_type_intervention_display or "INSTALL" in ticket.type_intervention|upper %}
-                            <select name="materiels_installation" multiple size="2" required>
-                                {% for mat in materiels_contre_assignes %}
-                                    {% if mat.technicien_assigne and mat.technicien_assigne.identification in ticket.technicien_nom %}
-                                        <option value="{{ mat.id }}" {% if mat in ticket.materiels_installation.all %}selected{% endif %}>
-                                            {{ mat.type_materiel }} ({{ mat.identifiant_unique }})
-                                        </option>
-                                    {% endif %}
+                        <div style="margin-top: 6px;">
+                            <strong>Informations complètes de l'intervention :</strong>
+                            <ul>
+                                {% for label, value in ticket.get_all_fields %}
+                                    <li>{{ label|capfirst }} : <strong>{{ value }}</strong></li>
                                 {% endfor %}
-                            </select>
-                        {% endif %}
-                        <button type="submit">Contre-assigner</button>
-                    </form>
+                            </ul>
+                        </div>
 
-                    <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'EN_ATTENTE_CLOTURE' %}" style="display:inline;">
-                        {% csrf_token %}
-                        <button type="submit">Demander clôture</button>
-                    </form>
-                </div>
-            <li style="margin-bottom: 18px; padding-bottom: 10px;">
-                <div>
-                    <strong>Ticket #{{ ticket.id }}</strong> — {{ ticket }}
-                </div>
-
-                <div style="margin-top: 6px;">
-                    <strong>Suivi & Statuts :</strong>
-                    <ul>
-                        <li>Technicien assigné : <strong>{{ ticket.technicien_nom }}</strong></li>
-                        <li>Statut client : <strong>{{ ticket.get_statut_client_display }}</strong></li>
-                        <li>État technique : <strong>{{ ticket.get_statut_technique_display }}</strong></li>
-                        {% if ticket.date_validation_client %}
-                            <li>Validé par le client le : {{ ticket.date_validation_client }}</li>
+                        {% if ticket.materiels_installation.all %}
+                            <div style="margin-top: 6px;">
+                                <strong>Matériels sélectionnés pour cette installation :</strong>
+                                <ul>
+                                    {% for mat in ticket.materiels_installation.all %}
+                                        <li>{{ mat.type_materiel }} ({{ mat.identifiant_unique }}) — {{ mat.get_statut_display }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
                         {% endif %}
-                        {% if ticket.date_acceptation %}
-                            <li>Accepté / démarré le : {{ ticket.date_acceptation }}</li>
-                        {% endif %}
-                        {% if ticket.date_cloture %}
-                            <li>Clôturé le : {{ ticket.date_cloture }}</li>
-                        {% endif %}
-                    </ul>
-                </div>
 
-                <div style="margin-top: 6px;">
-                    <strong>Informations complètes de l'intervention :</strong>
-                    <ul>
-                        {% for label, value in ticket.get_all_fields %}
-                            <li>{{ label|capfirst }} : <strong>{{ value }}</strong></li>
-                        {% endfor %}
-                    </ul>
+                        <div style="margin-top: 8px;">
+                            <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'EN_COURS' %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit">Accepter / En cours</button>
+                            </form>
 
-                <div style="margin-top: 8px;">
-                    <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'EN_COURS' %}" style="display:inline;">
-                        {% csrf_token %}
-                        <button type="submit">Accepter / En cours</button>
-                    </form>
-                    <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'CONTRE_ASSIGNE' %}" style="display:inline;">
-                        {% csrf_token %}
-                        <button type="submit">Contre-assigner</button>
-                    </form>
-                    <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'EN_ATTENTE_CLOTURE' %}" style="display:inline;">
-                        {% csrf_token %}
-                        <button type="submit">Demander clôture</button>
-                    </form>
-                </div>
-            </li>
-        {% empty %}
-            <li>Aucun ticket assigné pour le moment.</li>
-        {% endfor %}
-    </ul>
+                            <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'CONTRE_ASSIGNE' %}" style="display:inline;">
+                                {% csrf_token %}
+                                {% if "Install" in ticket.get_type_intervention_display or "INSTALL" in ticket.type_intervention|upper %}
+                                    <select name="materiels_installation" multiple size="2" required>
+                                        {% for mat in materiels_contre_assignes %}
+                                            {% if mat.technicien_assigne and mat.technicien_assigne.identification in ticket.technicien_nom %}
+                                                <option value="{{ mat.id }}" {% if mat in ticket.materiels_installation.all %}selected{% endif %}>
+                                                    {{ mat.type_materiel }} ({{ mat.identifiant_unique }})
+                                                </option>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                {% endif %}
+                                <button type="submit">Contre-assigner</button>
+                            </form>
+
+                            <form method="post" action="{% url 'ticket_technicien_statut' ticket.id 'EN_ATTENTE_CLOTURE' %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit">Demander clôture</button>
+                            </form>
+                        </div>
+                    </li>
+                {% empty %}
+                    <li>Aucun ticket dans ce statut.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endfor %}
+
     <h4>Matériels assignés ({{ materiels_assignes_tech|length }})</h4>
     <ul>
         {% for mat in materiels_assignes_tech %}
