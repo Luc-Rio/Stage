@@ -38,4 +38,19 @@ urlpatterns = [
         views.materiel_attribuer_sim,
         name="materiel_attribuer_sim",
     ),
+    path(
+        "stock/materiel/<int:materiel_id>/assigner-technicien/",
+        views.materiel_assigner_technicien,
+        name="materiel_assigner_technicien",
+    ),
+    path(
+        "stock/materiel/<int:materiel_id>/contre-assigner/",
+        views.materiel_contre_assigner,
+        name="materiel_contre_assigner",
+    ),
+    path(
+        "stock/materiel/<int:materiel_id>/annuler-assignation/",
+        views.materiel_annuler_assignation,
+        name="materiel_annuler_assignation",
+    ),
 ]

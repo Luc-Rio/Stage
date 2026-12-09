@@ -21,7 +21,9 @@ def ticket_create_and_list(request):
         form = TicketCreateForm()
 
     tickets = Ticket.objects.all()
-    tickets_assignes = Ticket.objects.exclude(technicien_nom="")
+    tickets_assignes = Ticket.objects.exclude(technicien_nom="").exclude(
+        statut_technique=Ticket.StatutTechnique.CLOTURE
+    )
     techniciens = Technicien.objects.all()
     sims = CarteSIM.objects.all()
     materiels = Materiel.objects.select_related("sim_card").all()
@@ -35,6 +37,40 @@ def ticket_create_and_list(request):
     tech_form = TechnicienCreateForm()
     sim_form = CarteSIMCreateForm()
     materiel_form = MaterielCreateForm()
+    materiels = Materiel.objects.select_related("sim_card", "technicien_assigne").all()
+    materiels_assignes_tech = Materiel.objects.select_related(
+        "sim_card", "technicien_assigne"
+    ).filter(
+        statut__in=[
+            Materiel.StatutMateriel.ASSIGNE,
+            Materiel.StatutMateriel.CONTRE_ASSIGNE,
+        ]
+    )
+    sims = CarteSIM.objects.all()
+    materiels = Materiel.objects.select_related("sim_card", "technicien_assigne").all()
+    materiels_contre_assignes = Materiel.objects.select_related(
+        "sim_card", "technicien_assigne"
+    ).filter(statut=Materiel.StatutMateriel.CONTRE_ASSIGNE)
+
+    sims_par_statut = []
+    for code, label in CarteSIM.StatutSIM.choices:
+        items = [sim for sim in sims if sim.statut == code]
+        sims_par_statut.append({
+            "code": code,
+            "label": label,
+            "count": len(items),
+            "items": items,
+        })
+
+    materiels_par_statut = []
+    for code, label in Materiel.StatutMateriel.choices:
+        items = [mat for mat in materiels if mat.statut == code]
+        materiels_par_statut.append({
+            "code": code,
+            "label": label,
+            "count": len(items),
+            "items": items,
+        })
 
     return render(
         request,
@@ -50,6 +86,10 @@ def ticket_create_and_list(request):
             "tech_form": tech_form,
             "sim_form": sim_form,
             "materiel_form": materiel_form,
+            "materiels_assignes_tech": materiels_assignes_tech,
+            "materiels_contre_assignes": materiels_contre_assignes,
+            "sims_par_statut": sims_par_statut,
+            "materiels_par_statut": materiels_par_statut,
         },
     )
 
@@ -95,11 +135,29 @@ def ticket_technicien_statut(request, ticket_id, nouvel_etat):
     }
 
     if request.method == "POST" and nouvel_etat in etats_autorises:
+        est_installation = "INSTALL" in str(
+            getattr(ticket, "type_intervention", "")
+        ).upper()
+
+        if nouvel_etat == Ticket.StatutTechnique.CONTRE_ASSIGNE and est_installation:
+            materiels_ids = request.POST.getlist("materiels_installation")
+            if not materiels_ids:
+                # Sélection obligatoire d'au moins un matériel de son stock
+                return redirect("ticket_create_and_list")
+            materiels_valides = Materiel.objects.filter(
+                id__in=materiels_ids,
+                statut=Materiel.StatutMateriel.CONTRE_ASSIGNE,
+            )
+            if not materiels_valides.exists():
+                return redirect("ticket_create_and_list")
+            ticket.materiels_installation.set(materiels_valides)
+
         ticket.statut_technique = nouvel_etat
         if nouvel_etat == Ticket.StatutTechnique.EN_COURS and not ticket.date_acceptation:
             ticket.date_acceptation = timezone.now()
         elif nouvel_etat == Ticket.StatutTechnique.CLOTURE:
             ticket.date_cloture = timezone.now()
+            ticket.marquer_materiels_installes()
         ticket.save()
 
     return redirect("ticket_create_and_list")
@@ -136,4 +194,36 @@ def materiel_attribuer_sim(request, materiel_id):
                 materiel.attribuer_sim(sim)
             except ValidationError:
                 pass
+    return redirect("ticket_create_and_list")
+
+def materiel_assigner_technicien(request, materiel_id):
+    materiel = get_object_or_404(Materiel, id=materiel_id)
+    if request.method == "POST":
+        technicien_id = request.POST.get("technicien_id")
+        if technicien_id:
+            technicien = get_object_or_404(Technicien, id=technicien_id)
+            try:
+                materiel.assigner_technicien(technicien)
+            except ValidationError:
+                pass
+    return redirect("ticket_create_and_list")
+
+
+def materiel_contre_assigner(request, materiel_id):
+    materiel = get_object_or_404(Materiel, id=materiel_id)
+    if request.method == "POST":
+        try:
+            materiel.confirmer_reception()
+        except ValidationError:
+            pass
+    return redirect("ticket_create_and_list")
+
+
+def materiel_annuler_assignation(request, materiel_id):
+    materiel = get_object_or_404(Materiel, id=materiel_id)
+    if request.method == "POST":
+        try:
+            materiel.annuler_assignation()
+        except ValidationError:
+            pass
     return redirect("ticket_create_and_list")

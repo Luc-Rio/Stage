@@ -54,6 +54,11 @@ class Ticket(models.Model):
         default=StatutTechnique.A_ASSIGNER,
     )
     date_acceptation = models.DateTimeField(null=True, blank=True)
+    materiels_installation = models.ManyToManyField(
+        "Materiel",
+        blank=True,
+        related_name="tickets_installation",
+    )
     date_cloture = models.DateTimeField(null=True, blank=True)
     def __str__(self):
         return f"Ticket #{self.id} - {self.client_nom}"
@@ -77,6 +82,34 @@ class Ticket(models.Model):
             items.append((field.verbose_name, value))
 
         return items
+
+    def marquer_materiels_installes(self):
+        for mat in self.materiels_installation.all():
+            if mat.statut != Materiel.StatutMateriel.INSTALLE:
+                mat.statut = Materiel.StatutMateriel.INSTALLE
+                mat.save(update_fields=["statut"])
+
+    def marquer_materiels_installes(self):
+        client_nom = getattr(self, "client_nom", "") or ""
+        telephone = getattr(self, "telephone_contact", "") or getattr(self, "telephone", "") or ""
+        email = getattr(self, "email", "") or getattr(self, "mail", "") or ""
+        vehicule = getattr(self, "numero_vehicule", "") or getattr(self, "vehicule", "") or ""
+
+        for mat in self.materiels_installation.all():
+            mat.statut = Materiel.StatutMateriel.INSTALLE
+            mat.client_nom_installe = client_nom
+            mat.client_telephone_installe = telephone
+            mat.client_email_installe = email
+            mat.numero_vehicule_installe = vehicule
+            mat.save(
+                update_fields=[
+                    "statut",
+                    "client_nom_installe",
+                    "client_telephone_installe",
+                    "client_email_installe",
+                    "numero_vehicule_installe",
+                ]
+            )
 
 
 class Technicien(models.Model):
@@ -147,6 +180,18 @@ class Materiel(models.Model):
         choices=StatutMateriel.choices,
         default=StatutMateriel.EN_STOCK,
     )
+    technicien_assigne = models.ForeignKey(
+        Technicien,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="materiels_assignes",
+    )
+    date_reception_materiel = models.DateTimeField(null=True, blank=True)
+    client_nom_installe = models.CharField(max_length=150, blank=True, default="")
+    client_telephone_installe = models.CharField(max_length=50, blank=True, default="")
+    client_email_installe = models.EmailField(blank=True, default="")
+    numero_vehicule_installe = models.CharField(max_length=50, blank=True, default="")
 
     class Meta:
         ordering = ["-date_ajout"]
@@ -229,3 +274,35 @@ class Materiel(models.Model):
         if ancienne_sim and ancienne_sim.pk != sim.pk and ancienne_sim.statut == CarteSIM.StatutSIM.ATTRIBUE:
             ancienne_sim.statut = CarteSIM.StatutSIM.DISPONIBLE
             ancienne_sim.save(update_fields=["statut"])
+
+    def assigner_technicien(self, technicien):
+        if self.statut != self.StatutMateriel.READY_TO_USE or self.sim_card is None:
+            raise ValidationError(
+                "Seul un matériel 'Ready to Use' avec une SIM dédiée peut être assigné."
+            )
+        self.technicien_assigne = technicien
+        self.statut = self.StatutMateriel.ASSIGNE
+        self.date_reception_materiel = None
+        self.save()
+
+    def confirmer_reception(self):
+        if self.statut != self.StatutMateriel.ASSIGNE or self.technicien_assigne is None:
+            raise ValidationError(
+                "Le matériel doit être au statut 'Assigné' à un technicien pour confirmer la réception."
+            )
+        self.statut = self.StatutMateriel.CONTRE_ASSIGNE
+        self.date_reception_materiel = timezone.now()
+        self.save()
+
+    def annuler_assignation(self):
+        if self.statut not in {
+            self.StatutMateriel.ASSIGNE,
+            self.StatutMateriel.CONTRE_ASSIGNE,
+        }:
+            raise ValidationError(
+                "Impossible d'annuler l'assignation pour ce statut de matériel."
+            )
+        self.technicien_assigne = None
+        self.date_reception_materiel = None
+        self.statut = self.StatutMateriel.READY_TO_USE
+        self.save()
