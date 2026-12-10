@@ -23,4 +23,44 @@ urlpatterns = [
         views.technicien_create,
         name="technicien_create",
     ),
+    path(
+        "stock/sim/nouvelle/",
+        views.sim_create,
+        name="sim_create",
+    ),
+    path(
+        "stock/materiel/nouveau/",
+        views.materiel_create,
+        name="materiel_create",
+    ),
+    path(
+        "stock/materiel/<int:materiel_id>/attribuer-sim/",
+        views.materiel_attribuer_sim,
+        name="materiel_attribuer_sim",
+    ),
+    path(
+        "stock/materiel/<int:materiel_id>/assigner-technicien/",
+        views.materiel_assigner_technicien,
+        name="materiel_assigner_technicien",
+    ),
+    path(
+        "stock/materiel/<int:materiel_id>/contre-assigner/",
+        views.materiel_contre_assigner,
+        name="materiel_contre_assigner",
+    ),
+    path(
+        "stock/materiel/<int:materiel_id>/annuler-assignation/",
+        views.materiel_annuler_assignation,
+        name="materiel_annuler_assignation",
+    ),
+    path(
+        "tickets/<int:ticket_id>/lier-materiel/",
+        views.ticket_lier_materiel,
+        name="ticket_lier_materiel",
+    ),
+    path(
+        "tickets/<int:ticket_id>/cloturer/",
+        views.ticket_cloturer_admin,
+        name="ticket_cloturer_admin",
+    ),
 ]
