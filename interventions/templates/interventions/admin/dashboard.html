@@ -1,0 +1,31 @@
+{% extends "interventions/base.html" %}
+{% block title %}Admin · Tableau de bord · i-Tracker{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="section">
+        <h1 class="section-title">Tableau de bord</h1>
+        <p class="section-desc">Vue d'ensemble de l'activité i-Tracker.</p>
+
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-value">{{ stats.tickets }}</div><div class="stat-label">Tickets</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.a_assigner }}</div><div class="stat-label">À assigner</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.en_cours }}</div><div class="stat-label">En cours</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.clotures }}</div><div class="stat-label">Clôturés</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.techniciens }}</div><div class="stat-label">Techniciens</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.sims_dispo }}</div><div class="stat-label">SIM disponibles</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.materiels_stock }}</div><div class="stat-label">Mat. en stock</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.materiels_ready }}</div><div class="stat-label">Ready to use</div></div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">Accès rapide</h3>
+            <div class="btn-group">
+                <a href="{% url 'admin_tickets' %}" class="btn btn-primary">Gérer les tickets</a>
+                <a href="{% url 'admin_techniciens' %}" class="btn btn-secondary">Techniciens</a>
+                <a href="{% url 'admin_sims' %}" class="btn btn-secondary">Cartes SIM</a>
+                <a href="{% url 'admin_stock' %}" class="btn btn-secondary">Stock matériel</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

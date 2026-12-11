@@ -34,7 +34,6 @@ class Ticket(models.Model):
     date_creation = models.DateTimeField(auto_now_add=True)
     date_souhaitee = models.DateField(null=True, blank=True)
     intervalle_heure = models.CharField(max_length=100, blank=True)
-    disponible_tout_de_suite = models.BooleanField(default=False)
     lieu_intervention = models.CharField(max_length=255, blank=True)
     numero_vehicule = models.CharField(max_length=100, blank=True)
     telephone_contact = models.CharField(max_length=50, blank=True)
@@ -60,6 +59,12 @@ class Ticket(models.Model):
         related_name="tickets_installation",
     )
     date_cloture = models.DateTimeField(null=True, blank=True)
+    photo_installation = models.ImageField(
+        upload_to="tickets/installations/",
+        blank=True,
+        null=True,
+        verbose_name="Photo de confirmation d'installation",
+    )
     def __str__(self):
         return f"Ticket #{self.id} - {self.client_nom}"
 

@@ -1,0 +1,104 @@
+{% extends "interventions/base.html" %}
+{% block title %}Connexion · i-Tracker{% endblock %}
+{% block extra_css %}
+<style>
+    body { display: flex; align-items: center; justify-content: center; }
+    .login-wrap {
+        width: 100%; max-width: 420px; padding: 24px;
+    }
+    .login-card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 16px; box-shadow: var(--shadow); padding: 32px 28px;
+    }
+    .login-logo {
+        width: 48px; height: 48px;
+        background: linear-gradient(135deg, #5b5fc7, #8b5cf6);
+        border-radius: 12px; display: flex; align-items: center; justify-content: center;
+        color: white; font-weight: 700; font-size: 18px; margin: 0 auto 16px;
+    }
+    .login-title { text-align: center; font-size: 22px; font-weight: 600; letter-spacing: -0.03em; margin-bottom: 6px; }
+    .login-sub { text-align: center; color: var(--text-secondary); font-size: 14px; margin-bottom: 28px; }
+    .role-tabs {
+        display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 24px;
+    }
+    .role-tab {
+        text-align: center; padding: 10px 8px; border: 1px solid var(--border);
+        border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 500;
+        transition: all 0.15s; background: var(--surface);
+    }
+    .role-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .role-tab.active {
+        background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+    }
+    .role-fields { display: none; }
+    .role-fields.active { display: block; }
+    .hint { font-size: 12px; color: var(--text-secondary); margin-top: 16px; text-align: center; line-height: 1.5; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="login-wrap">
+    <div class="login-card">
+        <div class="login-logo">iT</div>
+        <h1 class="login-title">i-Tracker</h1>
+        <p class="login-sub">Connectez-vous à votre espace</p>
+
+        {% if error %}
+        <div class="alert-error">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" id="loginForm">
+            {% csrf_token %}
+            <input type="hidden" name="role" id="roleInput" value="client">
+
+            <div class="role-tabs">
+                <div class="role-tab active" data-role="client" onclick="selectRole('client')">Client</div>
+                <div class="role-tab" data-role="technicien" onclick="selectRole('technicien')">Technicien</div>
+                <div class="role-tab" data-role="admin" onclick="selectRole('admin')">Admin</div>
+            </div>
+
+            <!-- Client -->
+            <div class="role-fields active" id="fields-client">
+                <p>
+                    <label>Nom / Société</label>
+                    <input type="text" name="client_nom" placeholder="Votre nom" autocomplete="name">
+                </p>
+                <p>
+                    <label>Téléphone (optionnel)</label>
+                    <input type="text" name="client_telephone" placeholder="Ex: 0612345678">
+                </p>
+            </div>
+
+            <!-- Technicien / Admin -->
+            <div class="role-fields" id="fields-auth">
+                <p>
+                    <label>Identifiant</label>
+                    <input type="text" name="login" placeholder="ID ou email" autocomplete="username">
+                </p>
+                <p>
+                    <label>Mot de passe</label>
+                    <input type="password" name="password" placeholder="••••••••" autocomplete="current-password">
+                </p>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; margin-top:8px; padding:11px;">
+                Se connecter
+            </button>
+        </form>
+
+        <p class="hint">
+            <strong>Admin</strong> : admin / admin123<br>
+            <strong>Technicien</strong> : identification ou mail + mot de passe créé<br>
+            <strong>Client</strong> : indiquez votre nom pour retrouver vos tickets
+        </p>
+    </div>
+</div>
+<script>
+function selectRole(role) {
+    document.getElementById('roleInput').value = role;
+    document.querySelectorAll('.role-tab').forEach(t => t.classList.toggle('active', t.dataset.role === role));
+    const isClient = role === 'client';
+    document.getElementById('fields-client').classList.toggle('active', isClient);
+    document.getElementById('fields-auth').classList.toggle('active', !isClient);
+}
+</script>
+{% endblock %}

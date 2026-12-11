@@ -1,0 +1,36 @@
+{% extends "interventions/base.html" %}
+{% block title %}Admin · Cartes SIM · i-Tracker{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="section">
+        <h1 class="section-title">Gestion des cartes SIM</h1>
+        <p class="section-desc">Enregistrement et suivi du stock SIM.</p>
+
+        <div class="card">
+            <h3 class="card-title">Nouvelle carte SIM</h3>
+            <form method="post">
+                {% csrf_token %}
+                {{ sim_form.as_p }}
+                <button type="submit" class="btn btn-primary">Enregistrer la SIM</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">SIM par statut <span class="badge badge-default">{{ sims|length }}</span></h3>
+            {% for groupe in sims_par_statut %}
+            <div class="group-header">{{ groupe.label }} <span class="count">{{ groupe.count|stringformat:"02d" }}</span></div>
+            <ul class="item-list">
+                {% for sim in groupe.items %}
+                <li class="item" style="padding:8px 0;">
+                    <span class="item-title">{{ sim.numero_sim }}</span>
+                    <span class="item-meta"> · Enregistrée le {{ sim.date_enregistrement|date:"d/m/Y H:i" }}</span>
+                </li>
+                {% empty %}
+                <li class="empty">Aucune carte SIM.</li>
+                {% endfor %}
+            </ul>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

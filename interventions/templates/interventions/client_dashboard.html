@@ -1,0 +1,68 @@
+{% extends "interventions/base.html" %}
+{% block title %}Espace Client · i-Tracker{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="section">
+        <h1 class="section-title">Espace Client</h1>
+        <p class="section-desc">Bonjour {{ identity.nom }} — créez et suivez vos tickets d'intervention.</p>
+
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-value">{{ stats.total }}</div><div class="stat-label">Total tickets</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.en_attente }}</div><div class="stat-label">En attente</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.en_cours }}</div><div class="stat-label">En cours</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.valides }}</div><div class="stat-label">Validés</div></div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">Nouveau ticket</h3>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="create_ticket" value="1">
+                {{ form.as_p }}
+                <button type="submit" class="btn btn-primary">Créer le ticket</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">Mes tickets <span class="badge badge-default">{{ tickets|length }}</span></h3>
+            <ul class="item-list">
+                {% for ticket in tickets %}
+                <li class="item">
+                    <div class="item-header">
+                        <span class="item-title">Ticket #{{ ticket.id }}</span>
+                        <span class="item-meta">{{ ticket.get_type_intervention_display }}</span>
+                        <span class="badge badge-purple">{{ ticket.get_statut_client_display }}</span>
+                        <span class="badge badge-blue">{{ ticket.get_statut_technique_display }}</span>
+                    </div>
+                    <div class="item-meta">
+                        {% if ticket.date_souhaitee %}Date : {{ ticket.date_souhaitee|date:"d/m/Y" }}{% endif %}
+                        {% if ticket.intervalle_heure %} · {{ ticket.intervalle_heure }}{% endif %}
+                        {% if ticket.lieu_intervention %} · {{ ticket.lieu_intervention }}{% endif %}
+                        {% if ticket.numero_vehicule %} · Véh. {{ ticket.numero_vehicule }}{% endif %}
+                    </div>
+                    {% if ticket.photo_installation %}
+                    <div style="margin-top:8px;">
+                        <span class="item-meta">Photo d'installation :</span><br>
+                        <img src="{{ ticket.photo_installation.url }}" class="photo-preview" alt="Photo">
+                    </div>
+                    {% endif %}
+                    <div class="btn-group">
+                        <form method="post" action="{% url 'client_ticket_statut' ticket.id 'EN_ATTENTE' %}">
+                            {% csrf_token %}<button type="submit" class="btn btn-secondary btn-sm">En attente</button>
+                        </form>
+                        <form method="post" action="{% url 'client_ticket_statut' ticket.id 'EN_COURS' %}">
+                            {% csrf_token %}<button type="submit" class="btn btn-secondary btn-sm">En cours</button>
+                        </form>
+                        <form method="post" action="{% url 'client_ticket_statut' ticket.id 'VALIDER' %}">
+                            {% csrf_token %}<button type="submit" class="btn btn-success btn-sm">Valider</button>
+                        </form>
+                    </div>
+                </li>
+                {% empty %}
+                <li class="empty">Aucun ticket pour le moment.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

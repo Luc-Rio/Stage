@@ -1,0 +1,76 @@
+{% extends "interventions/base.html" %}
+{% block title %}Admin · Tickets · i-Tracker{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="section">
+        <h1 class="section-title">Gestion des tickets</h1>
+        <p class="section-desc">Assignation des techniciens et clôture des interventions.</p>
+
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-value">{{ stats.tickets }}</div><div class="stat-label">Total</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.a_assigner }}</div><div class="stat-label">À assigner</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.en_cours }}</div><div class="stat-label">En cours</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.clotures }}</div><div class="stat-label">Clôturés</div></div>
+        </div>
+
+        <div class="card">
+            {% for groupe in tickets_par_statut %}
+            <div class="group-header">{{ groupe.label }} <span class="count">{{ groupe.count|stringformat:"02d" }}</span></div>
+            <ul class="item-list">
+                {% for ticket in groupe.items %}
+                <li class="item">
+                    <div class="item-header">
+                        <span class="item-title">#{{ ticket.id }}</span>
+                        <span class="item-meta">{{ ticket.client_nom }}</span>
+                        <span class="badge badge-purple">{{ ticket.get_statut_client_display }}</span>
+                        <span class="badge badge-blue">{{ ticket.get_statut_technique_display }}</span>
+                        <span class="item-meta">Tech: {{ ticket.technicien_nom|default:"—" }}</span>
+                    </div>
+                    <div class="item-meta" style="margin-top:4px;">
+                        {{ ticket.get_type_intervention_display }}
+                        {% if ticket.date_souhaitee %} · Date: {{ ticket.date_souhaitee|date:"d/m/Y" }}{% endif %}
+                        {% if ticket.intervalle_heure %} · {{ ticket.intervalle_heure }}{% endif %}
+                        {% if ticket.lieu_intervention %} · {{ ticket.lieu_intervention }}{% endif %}
+                    </div>
+                    {% if ticket.materiels_installation.all %}
+                    <div class="item-meta" style="margin-top:4px;">
+                        Matériels:
+                        {% for mat in ticket.materiels_installation.all %}
+                        <strong>{{ mat.type_materiel }} ({{ mat.identifiant_unique }})</strong>{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    {% if ticket.photo_installation %}
+                    <div style="margin-top:8px;">
+                        <span class="item-meta">Photo installation :</span><br>
+                        <img src="{{ ticket.photo_installation.url }}" class="photo-preview" alt="Photo installation">
+                    </div>
+                    {% endif %}
+                    {% if ticket.statut_technique == 'A_ASSIGNER' %}
+                    <form method="post" action="{% url 'admin_ticket_assigner' ticket.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <select name="technicien_nom" required>
+                            <option value="">Choisir technicien…</option>
+                            {% for tech in techniciens %}
+                            <option value="{{ tech.identification }} - {{ tech.nom }} {{ tech.prenom }}">
+                                {{ tech.identification }} - {{ tech.nom }} {{ tech.prenom }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Assigner</button>
+                    </form>
+                    {% endif %}
+                    {% if ticket.statut_technique == 'EN_ATTENTE_CLOTURE' %}
+                    <form method="post" action="{% url 'admin_ticket_cloturer' ticket.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-success btn-sm">Clôturer</button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% empty %}<li class="empty">Aucun ticket.</li>{% endfor %}
+            </ul>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

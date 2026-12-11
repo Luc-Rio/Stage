@@ -1,0 +1,37 @@
+{% extends "interventions/base.html" %}
+{% block title %}Admin · Techniciens · i-Tracker{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="section">
+        <h1 class="section-title">Gestion des techniciens</h1>
+        <p class="section-desc">Créer et consulter les comptes techniciens.</p>
+
+        <div class="card">
+            <h3 class="card-title">Nouveau technicien</h3>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                {{ tech_form.as_p }}
+                <button type="submit" class="btn btn-primary">Créer le compte</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">Techniciens enregistrés <span class="badge badge-default">{{ techniciens|length }}</span></h3>
+            <ul class="item-list">
+                {% for tech in techniciens %}
+                <li class="item">
+                    <div class="item-header">
+                        {% if tech.photo %}<img src="{{ tech.photo.url }}" class="tech-photo" alt=""> {% endif %}
+                        <span class="item-title">{{ tech.identification }}</span>
+                        <span class="item-meta">{{ tech.nom }} {{ tech.prenom }}</span>
+                    </div>
+                    <div class="item-meta">{{ tech.contact }} · {{ tech.mail }} · CIN {{ tech.cin }} · {{ tech.adresse }} · Embauché {{ tech.date_embauche }}</div>
+                </li>
+                {% empty %}
+                <li class="empty">Aucun technicien enregistré.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

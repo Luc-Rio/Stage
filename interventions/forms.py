@@ -3,7 +3,26 @@ from django.contrib.auth.hashers import make_password
 from .models import CarteSIM, Materiel, Technicien, Ticket
 
 
+INTERVALLES_HEURE = [
+    ("", "— Choisir un créneau —"),
+    ("08h00 - 10h00", "08h00 - 10h00"),
+    ("10h00 - 12h00", "10h00 - 12h00"),
+    ("12h00 - 14h00", "12h00 - 14h00"),
+    ("14h00 - 16h00", "14h00 - 16h00"),
+    ("16h00 - 18h00", "16h00 - 18h00"),
+    ("18h00 - 20h00", "18h00 - 20h00"),
+    ("Toute la journée", "Toute la journée"),
+]
+
+
 class TicketCreateForm(forms.ModelForm):
+    intervalle_heure = forms.ChoiceField(
+        choices=INTERVALLES_HEURE,
+        required=False,
+        label="Créneau horaire souhaité",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
     class Meta:
         model = Ticket
         fields = [
@@ -11,17 +30,30 @@ class TicketCreateForm(forms.ModelForm):
             "type_intervention",
             "date_souhaitee",
             "intervalle_heure",
-            "disponible_tout_de_suite",
             "lieu_intervention",
             "numero_vehicule",
             "telephone_contact",
             "description",
         ]
-        widgets = {
-            "date_souhaitee": forms.DateInput(attrs={"type": "date"}),
-            "description": forms.Textarea(attrs={"rows": 3}),
+        labels = {
+            "client_nom": "Nom / Société",
+            "type_intervention": "Type d'intervention",
+            "date_souhaitee": "Date souhaitée",
+            "lieu_intervention": "Lieu d'intervention",
+            "numero_vehicule": "N° véhicule",
+            "telephone_contact": "Téléphone de contact",
+            "description": "Description / détails",
         }
-# Permet au tech-admin de saisir/choisir le technicien et de définir l'état technique
+        widgets = {
+            "client_nom": forms.TextInput(attrs={"placeholder": "Nom du client ou société"}),
+            "date_souhaitee": forms.DateInput(attrs={"type": "date"}),
+            "lieu_intervention": forms.TextInput(attrs={"placeholder": "Adresse complète"}),
+            "numero_vehicule": forms.TextInput(attrs={"placeholder": "Ex: 1234 AB 56"}),
+            "telephone_contact": forms.TextInput(attrs={"placeholder": "06 XX XX XX XX", "type": "tel"}),
+            "description": forms.Textarea(attrs={"rows": 3, "placeholder": "Précisez le besoin…"}),
+        }
+
+
 class TicketAssignForm(forms.ModelForm):
     class Meta:
         model = Ticket
@@ -31,10 +63,11 @@ class TicketAssignForm(forms.ModelForm):
             "statut_technique": "État technique",
         }
 
+
 class TechnicienCreateForm(forms.ModelForm):
     password = forms.CharField(
-        label="Password",
-        widget=forms.PasswordInput(),
+        label="Mot de passe",
+        widget=forms.PasswordInput(attrs={"placeholder": "Mot de passe"}),
     )
 
     class Meta:
@@ -53,7 +86,7 @@ class TechnicienCreateForm(forms.ModelForm):
         ]
         labels = {
             "identification": "Identification",
-            "mail": "Mail",
+            "mail": "Email",
             "nom": "Nom",
             "prenom": "Prénom",
             "cin": "CIN",
@@ -73,6 +106,7 @@ class TechnicienCreateForm(forms.ModelForm):
             technicien.save()
         return technicien
 
+
 class CarteSIMCreateForm(forms.ModelForm):
     class Meta:
         model = CarteSIM
@@ -80,6 +114,9 @@ class CarteSIMCreateForm(forms.ModelForm):
         labels = {
             "numero_sim": "Numéro SIM",
             "statut": "Statut",
+        }
+        widgets = {
+            "numero_sim": forms.TextInput(attrs={"placeholder": "Ex: 2126XXXXXXXX"}),
         }
 
 
@@ -101,12 +138,13 @@ class MaterielCreateForm(forms.ModelForm):
             "sim_card": "SIM CARD dédiée",
         }
         widgets = {
-            "type_materiel": forms.TextInput(attrs={"list": "types-materiel-list"}),
+            "type_materiel": forms.TextInput(attrs={"list": "types-materiel-list", "placeholder": "Ex: Traceur GPS"}),
+            "imei": forms.TextInput(attrs={"placeholder": "IMEI (optionnel si SN)"}),
+            "numero_serie": forms.TextInput(attrs={"placeholder": "N° série (optionnel si IMEI)"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Proposer les SIM disponibles ou déjà liées à l'instance en cours
         queryset_sim = CarteSIM.objects.filter(statut=CarteSIM.StatutSIM.DISPONIBLE)
         if self.instance and self.instance.pk and self.instance.sim_card_id:
             queryset_sim = queryset_sim | CarteSIM.objects.filter(pk=self.instance.sim_card_id)
@@ -130,7 +168,7 @@ class MaterielCreateForm(forms.ModelForm):
 
         if statut == Materiel.StatutMateriel.EN_STOCK and sim_card is not None:
             raise forms.ValidationError(
-                "La carte SIM dédiée doit être vide (NULL) lorsque le statut est 'En stock'."
+                "La carte SIM dédiée doit être vide lorsque le statut est 'En stock'."
             )
 
         if statut == Materiel.StatutMateriel.READY_TO_USE and sim_card is None:

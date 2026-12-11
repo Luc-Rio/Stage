@@ -2,65 +2,65 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path("", views.ticket_create_and_list, name="ticket_create_and_list"),
+    # Auth
+    path("login/", views.login_view, name="login"),
+    path("logout/", views.logout_view, name="logout"),
+
+    # Client
+    path("client/", views.client_dashboard, name="client_dashboard"),
     path(
-        "<int:ticket_id>/statut/<str:nouveau_statut>/",
-        views.ticket_update_statut,
-        name="ticket_update_statut",
+        "client/ticket/<int:ticket_id>/statut/<str:nouveau_statut>/",
+        views.client_ticket_statut,
+        name="client_ticket_statut",
+    ),
+
+    # Admin — pages séparées
+    path("admin-space/", views.admin_dashboard, name="admin_dashboard"),
+    path("admin-space/techniciens/", views.admin_techniciens, name="admin_techniciens"),
+    path("admin-space/sims/", views.admin_sims, name="admin_sims"),
+    path("admin-space/stock/", views.admin_stock, name="admin_stock"),
+    path("admin-space/tickets/", views.admin_tickets, name="admin_tickets"),
+    path(
+        "admin-space/ticket/<int:ticket_id>/assigner/",
+        views.admin_ticket_assigner,
+        name="admin_ticket_assigner",
     ),
     path(
-        "<int:ticket_id>/assigner/",
-        views.ticket_assigner_technicien,
-        name="ticket_assigner_technicien",
+        "admin-space/ticket/<int:ticket_id>/cloturer/",
+        views.admin_ticket_cloturer,
+        name="admin_ticket_cloturer",
     ),
     path(
-        "<int:ticket_id>/technicien/<str:nouvel_etat>/",
-        views.ticket_technicien_statut,
-        name="ticket_technicien_statut",
+        "admin-space/materiel/<int:materiel_id>/sim/",
+        views.admin_materiel_attribuer_sim,
+        name="admin_materiel_attribuer_sim",
     ),
     path(
-        "techniciens/nouveau/",
-        views.technicien_create,
-        name="technicien_create",
+        "admin-space/materiel/<int:materiel_id>/assigner/",
+        views.admin_materiel_assigner_tech,
+        name="admin_materiel_assigner_tech",
     ),
     path(
-        "stock/sim/nouvelle/",
-        views.sim_create,
-        name="sim_create",
+        "admin-space/materiel/<int:materiel_id>/annuler/",
+        views.admin_materiel_annuler,
+        name="admin_materiel_annuler",
+    ),
+
+    # Technicien
+    path("tech/", views.tech_dashboard, name="tech_dashboard"),
+    path(
+        "tech/ticket/<int:ticket_id>/<str:nouvel_etat>/",
+        views.tech_ticket_statut,
+        name="tech_ticket_statut",
     ),
     path(
-        "stock/materiel/nouveau/",
-        views.materiel_create,
-        name="materiel_create",
+        "tech/materiel/<int:materiel_id>/reception/",
+        views.tech_materiel_contre_assigner,
+        name="tech_materiel_contre_assigner",
     ),
     path(
-        "stock/materiel/<int:materiel_id>/attribuer-sim/",
-        views.materiel_attribuer_sim,
-        name="materiel_attribuer_sim",
-    ),
-    path(
-        "stock/materiel/<int:materiel_id>/assigner-technicien/",
-        views.materiel_assigner_technicien,
-        name="materiel_assigner_technicien",
-    ),
-    path(
-        "stock/materiel/<int:materiel_id>/contre-assigner/",
-        views.materiel_contre_assigner,
-        name="materiel_contre_assigner",
-    ),
-    path(
-        "stock/materiel/<int:materiel_id>/annuler-assignation/",
-        views.materiel_annuler_assignation,
-        name="materiel_annuler_assignation",
-    ),
-    path(
-        "tickets/<int:ticket_id>/lier-materiel/",
-        views.ticket_lier_materiel,
-        name="ticket_lier_materiel",
-    ),
-    path(
-        "tickets/<int:ticket_id>/cloturer/",
-        views.ticket_cloturer_admin,
-        name="ticket_cloturer_admin",
+        "tech/materiel/<int:materiel_id>/annuler/",
+        views.tech_materiel_annuler,
+        name="tech_materiel_annuler",
     ),
 ]

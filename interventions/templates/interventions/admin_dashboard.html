@@ -1,0 +1,184 @@
+{% extends "interventions/base.html" %}
+{% block title %}Espace Admin · i-Tracker{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="section">
+        <h1 class="section-title">Tableau de bord Admin</h1>
+        <p class="section-desc">Gestion des techniciens, du stock et des tickets.</p>
+
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-value">{{ stats.tickets }}</div><div class="stat-label">Tickets</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.a_assigner }}</div><div class="stat-label">À assigner</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.en_cours }}</div><div class="stat-label">En cours</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.clotures }}</div><div class="stat-label">Clôturés</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.techniciens }}</div><div class="stat-label">Techniciens</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.sims_dispo }}</div><div class="stat-label">SIM dispo</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.materiels_stock }}</div><div class="stat-label">Mat. en stock</div></div>
+            <div class="stat-card"><div class="stat-value">{{ stats.materiels_ready }}</div><div class="stat-label">Ready to use</div></div>
+        </div>
+
+        <!-- Techniciens -->
+        <div class="card">
+            <h3 class="card-title">Nouveau technicien</h3>
+            <form method="post" action="{% url 'admin_technicien_create' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                {{ tech_form.as_p }}
+                <button type="submit" class="btn btn-primary">Créer le compte</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">Techniciens <span class="badge badge-default">{{ techniciens|length }}</span></h3>
+            <ul class="item-list">
+                {% for tech in techniciens %}
+                <li class="item">
+                    <div class="item-header">
+                        {% if tech.photo %}<img src="{{ tech.photo.url }}" class="tech-photo" alt=""> {% endif %}
+                        <span class="item-title">{{ tech.identification }}</span>
+                        <span class="item-meta">{{ tech.nom }} {{ tech.prenom }}</span>
+                    </div>
+                    <div class="item-meta">{{ tech.contact }} · {{ tech.mail }} · CIN {{ tech.cin }} · Embauché {{ tech.date_embauche }}</div>
+                </li>
+                {% empty %}
+                <li class="empty">Aucun technicien.</li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <!-- SIM -->
+        <div class="card">
+            <h3 class="card-title">Stock — Cartes SIM</h3>
+            <form method="post" action="{% url 'admin_sim_create' %}" style="margin-bottom:20px;">
+                {% csrf_token %}
+                {{ sim_form.as_p }}
+                <button type="submit" class="btn btn-primary">Enregistrer SIM</button>
+            </form>
+            {% for groupe in sims_par_statut %}
+            <div class="group-header">{{ groupe.label }} <span class="count">{{ groupe.count|stringformat:"02d" }}</span></div>
+            <ul class="item-list">
+                {% for sim in groupe.items %}
+                <li class="item" style="padding:8px 0;">
+                    <span class="item-title">{{ sim.numero_sim }}</span>
+                    <span class="item-meta"> · {{ sim.date_enregistrement|date:"d/m/Y" }}</span>
+                </li>
+                {% empty %}<li class="empty">Aucune.</li>{% endfor %}
+            </ul>
+            {% endfor %}
+        </div>
+
+        <!-- Matériels -->
+        <div class="card">
+            <h3 class="card-title">Stock — Matériels</h3>
+            <form method="post" action="{% url 'admin_materiel_create' %}" style="margin-bottom:20px;">
+                {% csrf_token %}
+                {{ materiel_form.as_p }}
+                <datalist id="types-materiel-list">
+                    {% for t in types_materiel %}<option value="{{ t }}">{% endfor %}
+                </datalist>
+                <button type="submit" class="btn btn-primary">Enregistrer matériel</button>
+            </form>
+            {% for groupe in materiels_par_statut %}
+            <div class="group-header">{{ groupe.label }} <span class="count">{{ groupe.count|stringformat:"02d" }}</span></div>
+            <ul class="item-list">
+                {% for mat in groupe.items %}
+                <li class="item">
+                    <div class="item-header">
+                        <span class="item-title">{{ mat.type_materiel }}</span>
+                        <span class="badge badge-default">{{ mat.identifiant_unique }}</span>
+                        <span class="item-meta">
+                            SIM: {% if mat.sim_card %}<strong>{{ mat.sim_card.numero_sim }}</strong>{% else %}—{% endif %}
+                            · {{ mat.date_ajout|date:"d/m/Y" }}
+                        </span>
+                    </div>
+                    {% if mat.technicien_assigne %}<div class="item-meta">Tech: {{ mat.technicien_assigne }}</div>{% endif %}
+                    {% if mat.qr_code %}<img src="{{ mat.qr_code.url }}" height="70" class="qr-code" alt="QR">{% endif %}
+
+                    {% if mat.statut == 'EN_STOCK' and not mat.sim_card %}
+                    <form method="post" action="{% url 'admin_materiel_attribuer_sim' mat.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <select name="sim_id" required>
+                            <option value="">SIM disponible…</option>
+                            {% for sim in sims %}{% if sim.statut == 'DISPONIBLE' %}
+                            <option value="{{ sim.id }}">{{ sim.numero_sim }}</option>
+                            {% endif %}{% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Attribuer SIM</button>
+                    </form>
+                    {% endif %}
+
+                    {% if mat.statut == 'READY_TO_USE' and mat.sim_card %}
+                    <form method="post" action="{% url 'admin_materiel_assigner_tech' mat.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <select name="technicien_id" required>
+                            <option value="">Technicien…</option>
+                            {% for tech in techniciens %}
+                            <option value="{{ tech.id }}">{{ tech.identification }} - {{ tech.nom }} {{ tech.prenom }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Assigner</button>
+                    </form>
+                    {% endif %}
+
+                    {% if mat.statut == 'ASSIGNE' or mat.statut == 'CONTRE_ASSIGNE' %}
+                    <form method="post" action="{% url 'admin_materiel_annuler' mat.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger btn-sm">Annuler assignation</button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% empty %}<li class="empty">Aucun.</li>{% endfor %}
+            </ul>
+            {% endfor %}
+        </div>
+
+        <!-- Tickets -->
+        <div class="card">
+            <h3 class="card-title">Tickets <span class="badge badge-default">{{ tickets|length }}</span></h3>
+            {% for groupe in tickets_par_statut %}
+            <div class="group-header">{{ groupe.label }} <span class="count">{{ groupe.count|stringformat:"02d" }}</span></div>
+            <ul class="item-list">
+                {% for ticket in groupe.items %}
+                <li class="item">
+                    <div class="item-header">
+                        <span class="item-title">#{{ ticket.id }}</span>
+                        <span class="item-meta">{{ ticket.client_nom }}</span>
+                        <span class="badge badge-purple">{{ ticket.get_statut_client_display }}</span>
+                        <span class="badge badge-blue">{{ ticket.get_statut_technique_display }}</span>
+                        <span class="item-meta">Tech: {{ ticket.technicien_nom|default:"—" }}</span>
+                    </div>
+                    {% if ticket.materiels_installation.all %}
+                    <div class="item-meta" style="margin-top:4px;">
+                        Matériels:
+                        {% for mat in ticket.materiels_installation.all %}
+                        <strong>{{ mat.type_materiel }} ({{ mat.identifiant_unique }})</strong>{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    {% if ticket.statut_technique == 'A_ASSIGNER' %}
+                    <form method="post" action="{% url 'admin_ticket_assigner' ticket.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <select name="technicien_nom" required>
+                            <option value="">Choisir technicien…</option>
+                            {% for tech in techniciens %}
+                            <option value="{{ tech.identification }} - {{ tech.nom }} {{ tech.prenom }}">
+                                {{ tech.identification }} - {{ tech.nom }} {{ tech.prenom }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Assigner</button>
+                    </form>
+                    {% endif %}
+                    {% if ticket.statut_technique == 'EN_ATTENTE_CLOTURE' %}
+                    <form method="post" action="{% url 'admin_ticket_cloturer' ticket.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-success btn-sm">Clôturer</button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% empty %}<li class="empty">Aucun ticket.</li>{% endfor %}
+            </ul>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "interventions/base.html" %}
+{% block title %}Admin · Stock matériel · i-Tracker{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="section">
+        <h1 class="section-title">Gestion du stock matériel</h1>
+        <p class="section-desc">Ajout, attribution SIM et assignation aux techniciens.</p>
+
+        <div class="card">
+            <h3 class="card-title">Nouveau matériel</h3>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="create_materiel" value="1">
+                {{ materiel_form.as_p }}
+                <datalist id="types-materiel-list">
+                    {% for t in types_materiel %}<option value="{{ t }}">{% endfor %}
+                </datalist>
+                <button type="submit" class="btn btn-primary">Enregistrer le matériel</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">Matériels par statut <span class="badge badge-default">{{ materiels|length }}</span></h3>
+            {% for groupe in materiels_par_statut %}
+            <div class="group-header">{{ groupe.label }} <span class="count">{{ groupe.count|stringformat:"02d" }}</span></div>
+            <ul class="item-list">
+                {% for mat in groupe.items %}
+                <li class="item">
+                    <div class="item-header">
+                        <span class="item-title">{{ mat.type_materiel }}</span>
+                        <span class="badge badge-default">{{ mat.identifiant_unique }}</span>
+                        <span class="item-meta">
+                            SIM: {% if mat.sim_card %}<strong>{{ mat.sim_card.numero_sim }}</strong>{% else %}—{% endif %}
+                            · {{ mat.date_ajout|date:"d/m/Y" }}
+                        </span>
+                    </div>
+                    {% if mat.technicien_assigne %}<div class="item-meta">Tech: {{ mat.technicien_assigne }}</div>{% endif %}
+                    {% if mat.qr_code %}<img src="{{ mat.qr_code.url }}" height="70" class="qr-code" alt="QR">{% endif %}
+
+                    {% if mat.statut == 'EN_STOCK' and not mat.sim_card %}
+                    <form method="post" action="{% url 'admin_materiel_attribuer_sim' mat.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <select name="sim_id" required>
+                            <option value="">SIM disponible…</option>
+                            {% for sim in sims %}
+                            <option value="{{ sim.id }}">{{ sim.numero_sim }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Attribuer SIM</button>
+                    </form>
+                    {% endif %}
+
+                    {% if mat.statut == 'READY_TO_USE' and mat.sim_card %}
+                    <form method="post" action="{% url 'admin_materiel_assigner_tech' mat.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <select name="technicien_id" required>
+                            <option value="">Technicien…</option>
+                            {% for tech in techniciens %}
+                            <option value="{{ tech.id }}">{{ tech.identification }} - {{ tech.nom }} {{ tech.prenom }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Assigner</button>
+                    </form>
+                    {% endif %}
+
+                    {% if mat.statut == 'ASSIGNE' or mat.statut == 'CONTRE_ASSIGNE' %}
+                    <form method="post" action="{% url 'admin_materiel_annuler' mat.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger btn-sm">Annuler assignation</button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% empty %}<li class="empty">Aucun matériel.</li>{% endfor %}
+            </ul>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
